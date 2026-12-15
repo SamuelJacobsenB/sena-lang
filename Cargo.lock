@@ -3,11 +3,21 @@
 version = 4
 
 [[package]]
+name = "sena-ast"
+version = "0.1.0"
+
+[[package]]
 name = "sena-compiler"
 version = "0.1.0"
 dependencies = [
+ "sena-diagnostics",
  "sena-lexer",
+ "sena-parser",
 ]
+
+[[package]]
+name = "sena-diagnostics"
+version = "0.1.0"
 
 [[package]]
 name = "sena-lang"
@@ -19,3 +29,15 @@ dependencies = [
 [[package]]
 name = "sena-lexer"
 version = "0.1.0"
+dependencies = [
+ "sena-diagnostics",
+]
+
+[[package]]
+name = "sena-parser"
+version = "0.1.0"
+dependencies = [
+ "sena-ast",
+ "sena-diagnostics",
+ "sena-lexer",
+]

@@ -1,0 +1,9 @@
+[package]
+name = "sena-parser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sena-lexer = { path = "../lexer" }
+sena-ast = { path = "../ast" }
+sena-diagnostics = { path = "../diagnostics" }

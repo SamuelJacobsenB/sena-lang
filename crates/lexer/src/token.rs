@@ -1,4 +1,6 @@
-use crate::{span::Span, token_kind::TokenKind};
+use sena_diagnostics::Span;
+
+use crate::token_kind::TokenKind;
 
 #[derive(Debug)]
 pub struct Token<'a> {

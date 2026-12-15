@@ -1,6 +1,6 @@
 mod debug;
+mod error;
 mod lexer;
-mod span;
 mod token;
 mod token_kind;
 
@@ -8,4 +8,7 @@ mod token_kind;
 mod tests;
 
 pub use debug::print_tokens;
-pub use lexer::{Lexer, LexerError};
+pub use error::{LexerError, LexerErrorKind};
+pub use lexer::Lexer;
+pub use token::Token;
+pub use token_kind::TokenKind;

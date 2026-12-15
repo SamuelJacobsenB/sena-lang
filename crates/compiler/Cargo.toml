@@ -5,3 +5,5 @@ edition = "2024"
 
 [dependencies]
 sena-lexer = { path = "../lexer" }
+sena-parser = { path = "../parser" }
+sena-diagnostics = { path = "../diagnostics" }

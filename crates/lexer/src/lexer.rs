@@ -1,18 +1,6 @@
-use crate::{span::Span, token::Token, token_kind::TokenKind};
+use sena_diagnostics::Span;
 
-#[derive(Debug)]
-pub struct LexerError {
-    pub message: &'static str,
-    pub span: Span,
-}
-
-impl std::fmt::Display for LexerError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.message)
-    }
-}
-
-impl std::error::Error for LexerError {}
+use crate::{LexerError, LexerErrorKind, token::Token, token_kind::TokenKind};
 
 pub struct Lexer<'a> {
     source: &'a str,
@@ -71,7 +59,7 @@ impl<'a> Lexer<'a> {
         &self.source[start..self.pos]
     }
 
-    pub fn read_number(&mut self) -> &'a str {
+    pub fn read_number(&mut self) -> Result<&'a str, LexerError> {
         let start = self.pos;
         let mut has_decimal = false;
 
@@ -89,7 +77,45 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        &self.source[start..self.pos]
+        // Reject malformed numeric literals such as 123abc.
+        if self
+            .peek()
+            .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+        {
+            while let Some(b) = self.peek() {
+                if b.is_ascii_alphanumeric() || b == b'_' {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+
+            return Err(LexerError::new(
+                LexerErrorKind::InvalidNumber,
+                Span::new(start, self.pos),
+            ));
+        }
+
+        // Reject malformed decimal literals such as 12.3.4.
+        if has_decimal
+            && self.peek() == Some(b'.')
+            && self.peek_next().is_some_and(|next| next.is_ascii_digit())
+        {
+            while let Some(b) = self.peek() {
+                if b.is_ascii_digit() || b == b'.' {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+
+            return Err(LexerError::new(
+                LexerErrorKind::InvalidNumber,
+                Span::new(start, self.pos),
+            ));
+        }
+
+        Ok(&self.source[start..self.pos])
     }
 
     pub fn read_string(&mut self) -> Result<&'a str, LexerError> {
@@ -105,36 +131,39 @@ impl<'a> Lexer<'a> {
                 }
 
                 b'\\' => {
+                    let escape_start = self.pos;
+
                     self.advance();
 
-                    if self.is_at_end() {
+                    let Some(escaped) = self.peek() else {
                         break;
-                    }
+                    };
 
                     self.advance();
+
+                    if !matches!(escaped, b'n' | b't' | b'r' | b'0' | b'\\' | b'"') {
+                        return Err(LexerError::new(
+                            LexerErrorKind::InvalidEscapeSequence,
+                            Span::new(escape_start, self.pos),
+                        ));
+                    }
                 }
 
                 b'\n' | b'\r' => {
-                    return Err(LexerError {
-                        message: "Unterminated string literal",
-                        span: Span {
-                            start,
-                            end: self.pos,
-                        },
-                    });
+                    return Err(LexerError::new(
+                        LexerErrorKind::UnterminatedString,
+                        Span::new(start, self.pos),
+                    ));
                 }
 
                 _ => self.advance(),
             }
         }
 
-        Err(LexerError {
-            message: "Unterminated string literal",
-            span: Span {
-                start,
-                end: self.pos,
-            },
-        })
+        Err(LexerError::new(
+            LexerErrorKind::UnterminatedString,
+            Span::new(start, self.pos),
+        ))
     }
 
     pub fn read_comment(&mut self) -> Result<&'a str, LexerError> {
@@ -156,13 +185,10 @@ impl<'a> Lexer<'a> {
                 self.advance();
             }
 
-            return Err(LexerError {
-                message: "Unterminated block comment",
-                span: Span {
-                    start,
-                    end: self.pos,
-                },
-            });
+            return Err(LexerError::new(
+                LexerErrorKind::UnterminatedBlockComment,
+                Span::new(start, self.pos),
+            ));
         }
 
         while let Some(b) = self.peek() {
@@ -299,6 +325,7 @@ impl<'a> Lexer<'a> {
         };
 
         self.advance();
+
         Some(kind)
     }
 
@@ -332,10 +359,7 @@ impl<'a> Lexer<'a> {
         self.tokens.push(Token {
             kind,
             lexeme: &self.source[start_pos..end_pos],
-            span: Span {
-                start: start_pos,
-                end: end_pos,
-            },
+            span: Span::new(start_pos, end_pos),
         });
     }
 
@@ -362,7 +386,7 @@ impl<'a> Lexer<'a> {
             }
 
             Some(b) if b.is_ascii_digit() => {
-                let number = self.read_number();
+                let number = self.read_number()?;
 
                 if number.contains('.') {
                     TokenKind::Float
@@ -386,12 +410,11 @@ impl<'a> Lexer<'a> {
                 None => self.read_delimiter().unwrap(),
             },
 
-            Some(b) if b"+-*/%=!<>&|?".contains(&b) => self.read_operator().ok_or(LexerError {
-                message: "Invalid operator",
-                span: Span {
-                    start: start_pos,
-                    end: start_pos + 1,
-                },
+            Some(b) if b"+-*/%=!<>&|?".contains(&b) => self.read_operator().ok_or_else(|| {
+                LexerError::new(
+                    LexerErrorKind::InvalidOperator,
+                    Span::new(start_pos, start_pos + 1),
+                )
             })?,
 
             Some(_) => {
@@ -399,17 +422,15 @@ impl<'a> Lexer<'a> {
                     kind
                 } else {
                     let character = self.source[self.pos..].chars().next().unwrap();
+
                     let end_pos = self.pos + character.len_utf8();
 
                     self.pos = end_pos;
 
-                    return Err(LexerError {
-                        message: "Unexpected character",
-                        span: Span {
-                            start: start_pos,
-                            end: end_pos,
-                        },
-                    });
+                    return Err(LexerError::new(
+                        LexerErrorKind::UnexpectedCharacter,
+                        Span::new(start_pos, end_pos),
+                    ));
                 }
             }
 
