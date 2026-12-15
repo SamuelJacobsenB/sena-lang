@@ -1,18 +1,36 @@
-use crate::{expression::Expression, types::Type};
+use crate::{
+    declaration::{
+        EnumDeclaration, FunctionDeclaration, ImplDeclaration, StructDeclaration, TraitDeclaration,
+        TypeAliasDeclaration,
+    },
+    expression::Expression,
+    types::Type,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     VariableDeclaration(VariableDeclaration),
+
     FunctionDeclaration(FunctionDeclaration),
+    StructDeclaration(StructDeclaration),
+    EnumDeclaration(EnumDeclaration),
+    TraitDeclaration(TraitDeclaration),
+    ImplDeclaration(ImplDeclaration),
+    TypeAlias(TypeAliasDeclaration),
+
     Block(BlockStatement),
-    If(IfStatement),
+
     While(WhileStatement),
     For(ForStatement),
-    Loop(LoopStatement),
+
     Return(ReturnStatement),
     Fail(FailStatement),
-    Break,
+    Break(BreakStatement),
     Continue,
+
+    Module(ModuleDeclaration),
+    Import(ImportDeclaration),
+
     Expression(Expression),
 }
 
@@ -32,30 +50,8 @@ pub struct VariableDeclaration {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct FunctionDeclaration {
-    pub name: String,
-    pub parameters: Vec<Parameter>,
-    pub return_type: Option<Type>,
-    pub body: BlockStatement,
-    pub is_async: bool,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Parameter {
-    pub name: String,
-    pub type_annotation: Option<Type>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct BlockStatement {
     pub statements: Vec<Statement>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct IfStatement {
-    pub condition: Expression,
-    pub then_branch: Box<Statement>,
-    pub else_branch: Option<Box<Statement>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,11 +68,6 @@ pub struct ForStatement {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct LoopStatement {
-    pub body: BlockStatement,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct ReturnStatement {
     pub value: Option<Expression>,
 }
@@ -84,4 +75,26 @@ pub struct ReturnStatement {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FailStatement {
     pub value: Expression,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BreakStatement {
+    pub value: Option<Expression>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModuleDeclaration {
+    pub path: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportDeclaration {
+    pub path: Vec<String>,
+    pub items: Vec<ImportItem>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportItem {
+    pub name: String,
+    pub alias: Option<String>,
 }

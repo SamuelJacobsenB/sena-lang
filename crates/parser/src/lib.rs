@@ -1,13 +1,9 @@
-mod debug;
 mod error;
-mod expression;
 mod parser;
-mod statement;
-mod types;
+mod parsing;
 
 #[cfg(test)]
 mod tests;
 
-pub use debug::print_statements;
-pub use error::ParserError;
+pub use error::{ParserError, ParserErrorKind};
 pub use parser::Parser;

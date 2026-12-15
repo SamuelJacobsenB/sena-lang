@@ -1,3 +1,5 @@
+use std::fmt;
+
 use sena_diagnostics::{Diagnostic, Span};
 use sena_lexer::TokenKind;
 
@@ -13,19 +15,19 @@ pub enum ParserErrorKind {
 }
 
 impl ParserErrorKind {
-    pub const fn code(&self) -> &'static str {
+    pub fn code(self) -> &'static str {
         match self {
-            Self::UnexpectedToken => "P001",
-            Self::ExpectedToken => "P002",
-            Self::ExpectedExpression => "P003",
-            Self::ExpectedType => "P004",
-            Self::InvalidLiteral => "P005",
-            Self::UnexpectedEndOfFile => "P006",
-            Self::InvalidAssignmentTarget => "P007",
+            Self::UnexpectedToken => "P000",
+            Self::ExpectedToken => "P001",
+            Self::ExpectedExpression => "P002",
+            Self::ExpectedType => "P003",
+            Self::InvalidLiteral => "P004",
+            Self::UnexpectedEndOfFile => "P005",
+            Self::InvalidAssignmentTarget => "P006",
         }
     }
 
-    pub const fn message(&self) -> &'static str {
+    pub fn message(self) -> &'static str {
         match self {
             Self::UnexpectedToken => "Unexpected token",
             Self::ExpectedToken => "Expected token",
@@ -34,22 +36,6 @@ impl ParserErrorKind {
             Self::InvalidLiteral => "Invalid literal",
             Self::UnexpectedEndOfFile => "Unexpected end of file",
             Self::InvalidAssignmentTarget => "Invalid assignment target",
-        }
-    }
-
-    pub const fn help(&self) -> Option<&'static str> {
-        match self {
-            Self::UnexpectedToken => Some("Check the syntax around this token."),
-            Self::ExpectedToken => Some("Add the expected token to complete this statement."),
-            Self::ExpectedExpression => Some("Provide a valid expression."),
-            Self::ExpectedType => Some("Provide a valid type."),
-            Self::InvalidLiteral => Some("Check the literal format."),
-            Self::UnexpectedEndOfFile => {
-                Some("Complete the statement or expression before the end of the file.")
-            }
-            Self::InvalidAssignmentTarget => {
-                Some("The left-hand side of an assignment must be an assignable expression.")
-            }
         }
     }
 }
@@ -61,75 +47,72 @@ pub struct ParserError {
 }
 
 impl ParserError {
-    fn create(kind: ParserErrorKind, message: impl Into<String>, span: Span) -> Self {
-        let mut diagnostic = Diagnostic::error(kind.code(), message, span);
-
-        if let Some(help) = kind.help() {
-            diagnostic = diagnostic.with_help(help);
+    fn new(kind: ParserErrorKind, span: Span, message: String) -> Self {
+        Self {
+            kind,
+            diagnostic: Diagnostic::error(kind.code(), message, span),
         }
-
-        Self { kind, diagnostic }
     }
 
     pub fn unexpected_token(found: &TokenKind, span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::UnexpectedToken,
-            format!("Unexpected token '{found:?}'"),
             span,
+            format!("Unexpected token: {found:?}"),
         )
     }
 
     pub fn expected_token(expected: &str, found: &TokenKind, span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::ExpectedToken,
-            format!("Expected '{expected}', found '{found:?}'"),
             span,
+            format!("Expected {expected}, found {found:?}"),
         )
     }
 
     pub fn expected_expression(found: &TokenKind, span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::ExpectedExpression,
-            format!("Expected expression, found '{found:?}'"),
             span,
+            format!("Expected expression, found {found:?}"),
         )
     }
 
     pub fn expected_type(found: &TokenKind, span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::ExpectedType,
-            format!("Expected type, found '{found:?}'"),
             span,
+            format!("Expected type, found {found:?}"),
         )
     }
 
     pub fn invalid_literal(literal: &str, expected: &str, span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::InvalidLiteral,
-            format!("Invalid {expected} literal '{literal}'"),
             span,
+            format!("Invalid {expected} literal: {literal}"),
         )
     }
 
     pub fn unexpected_end_of_file(span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::UnexpectedEndOfFile,
-            "Unexpected end of file",
             span,
+            "Unexpected end of file".to_string(),
         )
     }
 
     pub fn invalid_assignment_target(span: Span) -> Self {
-        Self::create(
+        Self::new(
             ParserErrorKind::InvalidAssignmentTarget,
-            "Invalid assignment target",
             span,
+            "Invalid assignment target".to_string(),
         )
     }
 }
 
-impl std::fmt::Display for ParserError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ParserError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.diagnostic.message)
     }
 }

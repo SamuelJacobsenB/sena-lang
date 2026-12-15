@@ -2,10 +2,7 @@ use sena_compiler::{CompilerError, Renderer, Source, compile};
 
 fn main() {
     let source = r#"
-        let user_age: int = 18;
-        if user_age >= 18 {
-            print("Hello, World!");
-        }
+        import database..users
     "#;
 
     let source_file = Source::new("main.sena", source);

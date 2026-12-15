@@ -37,6 +37,8 @@ pub enum TokenKind {
     Module,
     Import,
     Public,
+    From,
+    As,
 
     Fail,
 
@@ -49,6 +51,12 @@ pub enum TokenKind {
     Equal,
     EqualEqual,
     NotEqual,
+
+    PlusEqual,
+    MinusEqual,
+    StarEqual,
+    SlashEqual,
+    PercentEqual,
 
     LessThan,
     GreaterThan,

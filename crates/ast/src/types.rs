@@ -1,10 +1,23 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum Type {
     Primitive(PrimitiveType),
+
     Named(NamedType),
+    Generic(GenericType),
+
     Optional(Box<Type>),
     Union(UnionType),
-    Generic(GenericType),
+    Tuple(Vec<Type>),
+
+    Array { element: Box<Type>, size: usize },
+    List(Box<Type>),
+    Slice { element: Box<Type> },
+
+    Reference { inner: Box<Type>, mutable: bool },
+
+    Function(FunctionType),
+
+    Infer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,12 +54,19 @@ pub struct NamedType {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct GenericType {
+    pub name: String,
+    pub arguments: Vec<Type>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct UnionType {
     pub types: Vec<Type>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct GenericType {
-    pub name: String,
-    pub arguments: Vec<Type>,
+pub struct FunctionType {
+    pub parameters: Vec<Type>,
+    pub return_type: Box<Type>,
+    pub is_async: bool,
 }

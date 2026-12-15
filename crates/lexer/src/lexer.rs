@@ -77,7 +77,6 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        // Reject malformed numeric literals such as 123abc.
         if self
             .peek()
             .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
@@ -96,7 +95,6 @@ impl<'a> Lexer<'a> {
             ));
         }
 
-        // Reject malformed decimal literals such as 12.3.4.
         if has_decimal
             && self.peek() == Some(b'.')
             && self.peek_next().is_some_and(|next| next.is_ascii_digit())
@@ -237,6 +235,8 @@ impl<'a> Lexer<'a> {
             "module" => TokenKind::Module,
             "import" => TokenKind::Import,
             "public" => TokenKind::Public,
+            "from" => TokenKind::From,
+            "as" => TokenKind::As,
 
             "true" => TokenKind::True,
             "false" => TokenKind::False,
@@ -269,6 +269,36 @@ impl<'a> Lexer<'a> {
                 }
 
                 return Some(TokenKind::Range);
+            }
+
+            (b'+', Some(b'=')) => {
+                self.advance();
+                self.advance();
+                return Some(TokenKind::PlusEqual);
+            }
+
+            (b'-', Some(b'=')) => {
+                self.advance();
+                self.advance();
+                return Some(TokenKind::MinusEqual);
+            }
+
+            (b'*', Some(b'=')) => {
+                self.advance();
+                self.advance();
+                return Some(TokenKind::StarEqual);
+            }
+
+            (b'/', Some(b'=')) => {
+                self.advance();
+                self.advance();
+                return Some(TokenKind::SlashEqual);
+            }
+
+            (b'%', Some(b'=')) => {
+                self.advance();
+                self.advance();
+                return Some(TokenKind::PercentEqual);
             }
 
             (b'=', Some(b'=')) => {
