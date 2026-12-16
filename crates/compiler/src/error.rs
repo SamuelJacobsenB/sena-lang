@@ -18,13 +18,13 @@ impl From<Diagnostic> for CompilerError {
 
 impl From<LexerError> for CompilerError {
     fn from(error: LexerError) -> Self {
-        Self::Diagnostics(vec![error.diagnostic])
+        Self::Diagnostics(vec![*error.diagnostic])
     }
 }
 
 impl From<ParserError> for CompilerError {
     fn from(error: ParserError) -> Self {
-        Self::Diagnostics(vec![error.diagnostic])
+        Self::Diagnostics(vec![*error.diagnostic])
     }
 }
 

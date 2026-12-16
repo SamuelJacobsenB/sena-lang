@@ -54,7 +54,7 @@ impl LexerErrorKind {
 #[derive(Debug)]
 pub struct LexerError {
     pub kind: LexerErrorKind,
-    pub diagnostic: Diagnostic,
+    pub diagnostic: Box<Diagnostic>,
 }
 
 impl LexerError {
@@ -65,7 +65,10 @@ impl LexerError {
             diagnostic = diagnostic.with_help(help);
         }
 
-        Self { kind, diagnostic }
+        Self {
+            kind,
+            diagnostic: Box::new(diagnostic),
+        }
     }
 }
 

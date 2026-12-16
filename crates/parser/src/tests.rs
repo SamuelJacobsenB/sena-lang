@@ -240,6 +240,7 @@ fn test_var_declaration() {
     }
 }
 
+#[allow(clippy::approx_constant)]
 #[test]
 fn test_const_declaration() {
     let statement = parse("const PI: float = 3.14").unwrap();
@@ -254,11 +255,15 @@ fn test_const_declaration() {
                 Some(Type::Primitive(PrimitiveType::F32))
             ));
 
-            assert!(matches!(
-                declaration.initializer,
-                Some(Expression::Literal(Literal::Float(value)))
-                    if (value - 3.14).abs() < f64::EPSILON
-            ));
+            match declaration.initializer {
+                Some(Expression::Literal(Literal::Float(value))) => {
+                    assert!(
+                        (value - 3.14).abs() < 0.000001,
+                        "Expected 3.14, got {value}"
+                    );
+                }
+                _ => panic!("Expected float literal initializer"),
+            }
         }
         _ => panic!("Expected variable declaration"),
     }

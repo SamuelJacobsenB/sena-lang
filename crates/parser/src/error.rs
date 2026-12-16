@@ -43,14 +43,14 @@ impl ParserErrorKind {
 #[derive(Debug)]
 pub struct ParserError {
     pub kind: ParserErrorKind,
-    pub diagnostic: Diagnostic,
+    pub diagnostic: Box<Diagnostic>,
 }
 
 impl ParserError {
     fn new(kind: ParserErrorKind, span: Span, message: String) -> Self {
         Self {
             kind,
-            diagnostic: Diagnostic::error(kind.code(), message, span),
+            diagnostic: Box::new(Diagnostic::error(kind.code(), message, span)),
         }
     }
 
