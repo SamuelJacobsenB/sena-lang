@@ -1,5 +1,3 @@
-use crate::error::ParserError;
-
 use super::*;
 
 use sena_ast::{
@@ -7,20 +5,198 @@ use sena_ast::{
     statement::{ImportDeclaration, ImportItem, ModuleDeclaration, Statement, VariableKind},
     types::{PrimitiveType, Type},
 };
+use sena_lexer::{Lexer, TokenKind};
 
-use sena_lexer::Lexer;
-
-// Helper
-
-fn parse(source: &str) -> Result<Statement, ParserError> {
-    let tokens = Lexer::new(source).tokenize().unwrap();
+fn parse_program(source: &str) -> Result<Vec<Statement>, String> {
+    let tokens = Lexer::new(source)
+        .tokenize()
+        .map_err(|error| error.to_string())?;
 
     let mut parser = Parser::new(&tokens);
 
-    parser.parse_statement()
+    parser.parse().map_err(|error| error.to_string())
 }
 
-// Variable declarations
+fn parse(source: &str) -> Result<Statement, String> {
+    let mut statements = parse_program(source)?;
+
+    if statements.len() != 1 {
+        return Err(format!(
+            "Expected exactly one statement, found {}",
+            statements.len()
+        ));
+    }
+
+    Ok(statements.remove(0))
+}
+
+#[test]
+fn test_peek_does_not_consume_token() {
+    let tokens = Lexer::new("let").tokenize().unwrap();
+    let parser = Parser::new(&tokens);
+
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Let);
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Let);
+}
+
+#[test]
+fn test_peek_next() {
+    let tokens = Lexer::new("let age").tokenize().unwrap();
+    let parser = Parser::new(&tokens);
+
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Let);
+    assert_eq!(parser.peek_next().unwrap().kind, TokenKind::Identifier);
+}
+
+#[test]
+fn test_advance_consumes_token() {
+    let tokens = Lexer::new("let age").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    assert_eq!(parser.advance().unwrap().kind, TokenKind::Let);
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Identifier);
+}
+
+#[test]
+fn test_advance_does_not_consume_eof() {
+    let tokens = Lexer::new("").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    assert!(parser.is_at_end());
+    assert!(parser.advance().is_none());
+    assert!(parser.is_at_end());
+}
+
+#[test]
+fn test_check_token() {
+    let tokens = Lexer::new("let").tokenize().unwrap();
+    let parser = Parser::new(&tokens);
+
+    assert!(parser.check(&TokenKind::Let));
+    assert!(!parser.check(&TokenKind::Var));
+}
+
+#[test]
+fn test_match_token() {
+    let tokens = Lexer::new("let").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    assert!(parser.match_token(&TokenKind::Let));
+    assert!(parser.is_at_end());
+}
+
+#[test]
+fn test_match_token_does_not_consume_non_matching_token() {
+    let tokens = Lexer::new("let").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    assert!(!parser.match_token(&TokenKind::Var));
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Let);
+}
+
+#[test]
+fn test_skip_separators() {
+    let tokens = Lexer::new("\n\n;let").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    parser.skip_separators();
+
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Let);
+}
+
+#[test]
+fn test_consume_expected_token() {
+    let tokens = Lexer::new("let").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    assert_eq!(
+        parser.consume(&TokenKind::Let).unwrap().kind,
+        TokenKind::Let
+    );
+
+    assert!(parser.is_at_end());
+}
+
+#[test]
+fn test_consume_unexpected_token() {
+    let tokens = Lexer::new("let").tokenize().unwrap();
+    let mut parser = Parser::new(&tokens);
+
+    assert!(parser.consume(&TokenKind::Var).is_err());
+    assert_eq!(parser.peek().unwrap().kind, TokenKind::Let);
+}
+
+#[test]
+fn test_parse_empty_program() {
+    let statements = parse_program("").unwrap();
+
+    assert!(statements.is_empty());
+}
+
+#[test]
+fn test_parse_program_with_only_separators() {
+    let statements = parse_program("\n\n;;;\n").unwrap();
+
+    assert!(statements.is_empty());
+}
+
+#[test]
+fn test_parse_multiple_statements() {
+    let statements = parse_program(
+        "let age = 18\n\
+         let name = \"Samuel\"\n\
+         var active = true",
+    )
+    .unwrap();
+
+    assert_eq!(statements.len(), 3);
+
+    assert!(matches!(statements[0], Statement::VariableDeclaration(_)));
+
+    assert!(matches!(statements[1], Statement::VariableDeclaration(_)));
+
+    assert!(matches!(statements[2], Statement::VariableDeclaration(_)));
+}
+
+#[test]
+fn test_parse_multiple_statements_with_semicolons() {
+    let statements =
+        parse_program("let age = 18; let name = \"Samuel\"; var active = true;").unwrap();
+
+    assert_eq!(statements.len(), 3);
+}
+
+#[test]
+fn test_parse_mixed_statement_separators() {
+    let statements = parse_program(
+        "let age = 18;\n\
+         let name = \"Samuel\"\n\
+         var active = true;",
+    )
+    .unwrap();
+
+    assert_eq!(statements.len(), 3);
+}
+
+#[test]
+fn test_parse_rejects_multiple_statements_when_single_expected() {
+    assert!(parse("let age = 18\nlet name = \"Samuel\"").is_err());
+}
+
+#[test]
+fn test_parse_rejects_trailing_identifier() {
+    assert!(parse("let age = 18 unexpected").is_err());
+}
+
+#[test]
+fn test_parse_rejects_trailing_expression() {
+    assert!(parse("let age = 18 20").is_err());
+}
+
+#[test]
+fn test_parse_rejects_trailing_import_token() {
+    assert!(parse("import database unexpected").is_err());
+}
 
 #[test]
 fn test_let_declaration() {
@@ -130,7 +306,20 @@ fn test_variable_with_complex_expression() {
     }
 }
 
-// Expression statements
+#[test]
+fn test_variable_with_parenthesized_expression() {
+    let statement = parse("let result = (10 + 20) * 2").unwrap();
+
+    match statement {
+        Statement::VariableDeclaration(declaration) => {
+            assert!(matches!(
+                declaration.initializer,
+                Some(Expression::Binary(_))
+            ));
+        }
+        _ => panic!("Expected variable declaration"),
+    }
+}
 
 #[test]
 fn test_expression_statement() {
@@ -174,6 +363,16 @@ fn test_member_expression_statement() {
 }
 
 #[test]
+fn test_chained_member_expression() {
+    let statement = parse("user.profile.name").unwrap();
+
+    assert!(matches!(
+        statement,
+        Statement::Expression(Expression::Member(_))
+    ));
+}
+
+#[test]
 fn test_index_expression_statement() {
     let statement = parse("items[0]").unwrap();
 
@@ -183,7 +382,25 @@ fn test_index_expression_statement() {
     ));
 }
 
-// Blocks
+#[test]
+fn test_chained_postfix_expression() {
+    let statement = parse("users[0].name").unwrap();
+
+    assert!(matches!(
+        statement,
+        Statement::Expression(Expression::Member(_))
+    ));
+}
+
+#[test]
+fn test_chained_function_calls() {
+    let statement = parse("get_user().profile()").unwrap();
+
+    assert!(matches!(
+        statement,
+        Statement::Expression(Expression::Call(_))
+    ));
+}
 
 #[test]
 fn test_empty_block() {
@@ -236,14 +453,23 @@ fn test_nested_blocks() {
     match statement {
         Statement::Block(block) => {
             assert_eq!(block.statements.len(), 1);
-
             assert!(matches!(block.statements[0], Statement::Block(_)));
         }
         _ => panic!("Expected block"),
     }
 }
 
-// Return
+#[test]
+fn test_block_with_semicolon_separators() {
+    let statement = parse("{ let age = 18; let name = \"Samuel\"; }").unwrap();
+
+    match statement {
+        Statement::Block(block) => {
+            assert_eq!(block.statements.len(), 2);
+        }
+        _ => panic!("Expected block"),
+    }
+}
 
 #[test]
 fn test_return_without_value() {
@@ -287,8 +513,6 @@ fn test_return_with_expression() {
     }
 }
 
-// Fail
-
 #[test]
 fn test_fail_statement() {
     let statement = parse("fail \"Something went wrong\"").unwrap();
@@ -316,8 +540,6 @@ fn test_fail_with_expression() {
     }
 }
 
-// If
-
 #[test]
 fn test_if_statement() {
     let statement = parse("if true { return 1 }").unwrap();
@@ -330,22 +552,10 @@ fn test_if_statement() {
             ));
 
             assert!(if_expression.else_branch.is_none());
-
             assert!(!if_expression.then_branch.statements.is_empty());
         }
         _ => panic!("Expected if expression"),
     }
-}
-// If expressions
-
-#[test]
-fn test_if_expression_statement() {
-    let statement = parse("if true { return 1 }").unwrap();
-
-    assert!(matches!(
-        statement,
-        Statement::Expression(Expression::If(_))
-    ));
 }
 
 #[test]
@@ -360,7 +570,18 @@ fn test_if_else_expression_statement() {
     }
 }
 
-// While
+#[test]
+fn test_if_else_if_expression() {
+    let statement =
+        parse("if age < 18 { return 0 } else if age < 60 { return 1 } else { return 2 }").unwrap();
+
+    match statement {
+        Statement::Expression(Expression::If(if_expression)) => {
+            assert!(if_expression.else_branch.is_some());
+        }
+        _ => panic!("Expected if expression"),
+    }
+}
 
 #[test]
 fn test_while_statement() {
@@ -379,7 +600,12 @@ fn test_while_statement() {
     }
 }
 
-// For
+#[test]
+fn test_while_with_complex_condition() {
+    let statement = parse("while age > 0 && active { age -= 1 }").unwrap();
+
+    assert!(matches!(statement, Statement::While(_)));
+}
 
 #[test]
 fn test_for_statement() {
@@ -388,9 +614,7 @@ fn test_for_statement() {
     match statement {
         Statement::For(for_statement) => {
             assert_eq!(for_statement.variable, "item");
-
             assert!(matches!(for_statement.iterable, Expression::Identifier(_)));
-
             assert!(matches!(*for_statement.body, Statement::Block(_)));
         }
         _ => panic!("Expected for statement"),
@@ -409,7 +633,17 @@ fn test_for_with_range() {
     }
 }
 
-// Loop
+#[test]
+fn test_for_with_inclusive_range() {
+    let statement = parse("for item in 0..=10 { print(item) }").unwrap();
+
+    match statement {
+        Statement::For(for_statement) => {
+            assert!(matches!(for_statement.iterable, Expression::Range(_)));
+        }
+        _ => panic!("Expected for statement"),
+    }
+}
 
 #[test]
 fn test_loop_statement() {
@@ -420,8 +654,6 @@ fn test_loop_statement() {
         Statement::Expression(Expression::Loop(_))
     ));
 }
-
-// Break and continue
 
 #[test]
 fn test_break_statement() {
@@ -436,8 +668,6 @@ fn test_continue_statement() {
 
     assert!(matches!(statement, Statement::Continue));
 }
-
-// Module declarations
 
 #[test]
 fn test_module_declaration() {
@@ -474,8 +704,6 @@ fn test_deeply_nested_module_declaration() {
         _ => panic!("Expected module declaration"),
     }
 }
-
-// Import entire modules
 
 #[test]
 fn test_import_module() {
@@ -515,8 +743,6 @@ fn test_import_deeply_nested_module() {
         _ => panic!("Expected import declaration"),
     }
 }
-
-// Selective imports
 
 #[test]
 fn test_import_single_item() {
@@ -563,8 +789,6 @@ fn test_import_multiple_items() {
         _ => panic!("Expected import declaration"),
     }
 }
-
-// Selective imports with aliases
 
 #[test]
 fn test_import_single_item_with_alias() {
@@ -638,8 +862,6 @@ fn test_import_multiple_items_with_partial_aliases() {
     }
 }
 
-// Selective imports from nested modules
-
 #[test]
 fn test_import_from_nested_module() {
     let statement = parse("import User from models.users").unwrap();
@@ -690,8 +912,6 @@ fn test_import_alias_from_nested_module() {
     }
 }
 
-// Invalid variable declarations
-
 #[test]
 fn test_invalid_variable_declaration() {
     assert!(parse("let = 10").is_err());
@@ -712,14 +932,20 @@ fn test_invalid_variable_without_initializer_expression() {
     assert!(parse("let age =").is_err());
 }
 
-// Invalid blocks
+#[test]
+fn test_invalid_variable_with_extra_assignment() {
+    assert!(parse("let age = = 18").is_err());
+}
 
 #[test]
 fn test_unclosed_block() {
     assert!(parse("{ let age = 18").is_err());
 }
 
-// Invalid return and fail
+#[test]
+fn test_unexpected_token_after_block() {
+    assert!(parse("{} unexpected").is_err());
+}
 
 #[test]
 fn test_invalid_return() {
@@ -730,8 +956,6 @@ fn test_invalid_return() {
 fn test_invalid_fail() {
     assert!(parse("fail").is_err());
 }
-
-// Invalid control flow
 
 #[test]
 fn test_invalid_for_statement() {
@@ -748,8 +972,6 @@ fn test_invalid_if_statement() {
     assert!(parse("if { return 1 }").is_err());
 }
 
-// Invalid module declarations
-
 #[test]
 fn test_invalid_module_without_path() {
     assert!(parse("module").is_err());
@@ -765,7 +987,10 @@ fn test_invalid_module_with_numeric_path_segment() {
     assert!(parse("module database.123").is_err());
 }
 
-// Invalid imports
+#[test]
+fn test_invalid_module_with_double_dot() {
+    assert!(parse("module database..connection").is_err());
+}
 
 #[test]
 fn test_invalid_import_without_path() {
@@ -780,6 +1005,11 @@ fn test_invalid_import_with_trailing_dot() {
 #[test]
 fn test_invalid_import_with_numeric_path_segment() {
     assert!(parse("import database.123").is_err());
+}
+
+#[test]
+fn test_invalid_import_with_double_dot() {
+    assert!(parse("import database..connection").is_err());
 }
 
 #[test]
@@ -825,4 +1055,126 @@ fn test_invalid_import_with_double_alias() {
 #[test]
 fn test_invalid_import_with_missing_module_segment() {
     assert!(parse("import User from models.").is_err());
+}
+
+#[test]
+fn test_invalid_if_expressions() {
+    for source in [
+        "if",
+        "if true",
+        "if true {",
+        "if true {} else",
+        "if true {} else if",
+        "if true {} else if false",
+    ] {
+        assert!(parse(source).is_err(), "Expected `{source}` to fail");
+    }
+}
+
+#[test]
+fn test_invalid_loop_and_iteration_statements() {
+    for source in [
+        "loop",
+        "loop {",
+        "while true",
+        "for item in",
+        "for in items {}",
+        "for item items {}",
+    ] {
+        assert!(parse(source).is_err(), "Expected `{source}` to fail");
+    }
+}
+
+#[test]
+fn test_invalid_range_expressions() {
+    for source in ["10..=", "..10", "10....20", "10..20..30"] {
+        assert!(parse(source).is_err(), "Expected `{source}` to fail");
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Parser robustness tests
+// -----------------------------------------------------------------------------
+
+#[test]
+fn test_parser_handles_many_statements() {
+    let source = (0..100)
+        .map(|index| format!("let value{index} = {index}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let statements = parse_program(&source).unwrap();
+
+    assert_eq!(statements.len(), 100);
+}
+
+#[test]
+fn test_parser_handles_many_function_arguments() {
+    assert!(parse("foo(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)").is_ok());
+}
+
+#[test]
+fn test_parser_handles_many_array_elements() {
+    let source = format!(
+        "[{}]",
+        (0..100)
+            .map(|value| value.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+
+    assert!(parse(&source).is_ok());
+}
+
+#[test]
+fn test_parser_handles_deeply_nested_expressions() {
+    let source = "let result = (((((10 + 20) * 2) - 5) / 3))";
+
+    assert!(parse(source).is_ok());
+}
+
+#[test]
+fn test_parser_handles_deeply_nested_blocks() {
+    let source = "{{{{{{ let value = 10 }}}}}}";
+
+    assert!(parse(source).is_ok());
+}
+
+#[test]
+fn test_parser_handles_nested_control_flow() {
+    let source = "
+        {
+            let age = 20
+
+            if age >= 18 {
+                while true {
+                    break
+                }
+            }
+        }
+    ";
+
+    assert!(matches!(parse(source), Ok(Statement::Block(_))));
+}
+
+#[test]
+fn test_parser_handles_many_separators() {
+    let source = "\n\n;;;\nlet value = 10\n\n;;;\nlet other = 20\n";
+
+    let statements = parse_program(source).unwrap();
+
+    assert_eq!(statements.len(), 2);
+}
+
+#[test]
+fn test_parser_rejects_unexpected_trailing_tokens() {
+    for source in [
+        "10 20",
+        "foo() bar()",
+        "let value = 10 unexpected",
+        "if true {} unexpected",
+        "{} unexpected",
+    ] {
+        assert!(parse(source).is_err(), "Expected `{source}` to fail");
+    }
 }

@@ -2,7 +2,15 @@ use sena_compiler::{CompilerError, Renderer, Source, compile};
 
 fn main() {
     let source = r#"
-        import database..users
+        trait Repository<T> {
+            function find(id: int): T?
+        }
+
+        impl<T> Repository<T> for Database<T> {
+            function find(id: int): T? {
+                return null
+            }
+        }
     "#;
 
     let source_file = Source::new("main.sena", source);

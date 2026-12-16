@@ -19,6 +19,14 @@ impl<'a> Parser<'a> {
         match token.kind.clone() {
             TokenKind::Var | TokenKind::Let | TokenKind::Const => self.parse_variable_declaration(),
 
+            TokenKind::Function | TokenKind::Async => self.parse_function_declaration(),
+
+            TokenKind::Struct => self.parse_struct_declaration(),
+            TokenKind::Trait => self.parse_trait_declaration(),
+            TokenKind::Impl => self.parse_impl_declaration(),
+            TokenKind::Enum => self.parse_enum_declaration(),
+            TokenKind::Type => self.parse_type_alias_declaration(),
+
             TokenKind::Module => self.parse_module_declaration(),
             TokenKind::Import => self.parse_import_declaration(),
 
@@ -40,7 +48,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    pub(super) fn parse_variable_declaration(&mut self) -> Result<Statement, ParserError> {
+    fn parse_variable_declaration(&mut self) -> Result<Statement, ParserError> {
         let token = self
             .advance()
             .ok_or_else(|| ParserError::unexpected_end_of_file(self.peek_span()))?;
@@ -76,12 +84,12 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    pub(super) fn parse_expression_statement(&mut self) -> Result<Statement, ParserError> {
+    fn parse_expression_statement(&mut self) -> Result<Statement, ParserError> {
         let expression = self.parse_expression()?;
         Ok(Statement::Expression(expression))
     }
 
-    pub(super) fn parse_block(&mut self) -> Result<BlockStatement, ParserError> {
+    pub fn parse_block(&mut self) -> Result<BlockStatement, ParserError> {
         self.consume(&TokenKind::LeftBrace)?;
 
         let mut statements = Vec::new();
@@ -102,7 +110,7 @@ impl<'a> Parser<'a> {
         Ok(BlockStatement { statements })
     }
 
-    pub(super) fn parse_while_statement(&mut self) -> Result<Statement, ParserError> {
+    pub fn parse_while_statement(&mut self) -> Result<Statement, ParserError> {
         self.consume(&TokenKind::While)?;
 
         let condition = self.parse_expression()?;
@@ -111,7 +119,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::While(WhileStatement { condition, body }))
     }
 
-    pub(super) fn parse_for_statement(&mut self) -> Result<Statement, ParserError> {
+    fn parse_for_statement(&mut self) -> Result<Statement, ParserError> {
         self.consume(&TokenKind::For)?;
 
         let variable = self.consume(&TokenKind::Identifier)?.lexeme.to_string();
@@ -128,7 +136,7 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    pub(super) fn parse_return_statement(&mut self) -> Result<Statement, ParserError> {
+    fn parse_return_statement(&mut self) -> Result<Statement, ParserError> {
         self.consume(&TokenKind::Return)?;
 
         let value = if self.check(&TokenKind::RightBrace)
@@ -145,7 +153,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::Return(ReturnStatement { value }))
     }
 
-    pub(super) fn parse_fail_statement(&mut self) -> Result<Statement, ParserError> {
+    fn parse_fail_statement(&mut self) -> Result<Statement, ParserError> {
         self.consume(&TokenKind::Fail)?;
 
         let value = self.parse_expression()?;
@@ -153,7 +161,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::Fail(FailStatement { value }))
     }
 
-    pub(super) fn parse_break_statement(&mut self) -> Result<Statement, ParserError> {
+    fn parse_break_statement(&mut self) -> Result<Statement, ParserError> {
         self.consume(&TokenKind::Break)?;
 
         let value = if self.check(&TokenKind::RightBrace)

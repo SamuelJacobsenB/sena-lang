@@ -14,6 +14,8 @@ impl<'a> Parser<'a> {
 
         let name = self.consume(&TokenKind::Identifier)?.lexeme.to_string();
 
+        let type_parameters = self.parse_type_parameters()?;
+
         self.consume(&TokenKind::LeftBrace)?;
 
         let mut variants = Vec::new();
@@ -21,6 +23,10 @@ impl<'a> Parser<'a> {
         self.skip_separators();
 
         while !self.check(&TokenKind::RightBrace) {
+            if self.is_at_end() {
+                return Err(ParserError::unexpected_end_of_file(self.peek_span()));
+            }
+
             let variant_name = self.consume(&TokenKind::Identifier)?.lexeme.to_string();
 
             let mut fields = Vec::new();
@@ -31,6 +37,10 @@ impl<'a> Parser<'a> {
                         fields.push(self.parse_type()?);
 
                         if !self.match_token(&TokenKind::Comma) {
+                            break;
+                        }
+
+                        if self.check(&TokenKind::RightParen) {
                             break;
                         }
                     }
@@ -44,8 +54,11 @@ impl<'a> Parser<'a> {
                 fields,
             });
 
-            if !self.match_token(&TokenKind::Comma) {
+            if self.match_token(&TokenKind::Comma) {
+                self.skip_separators();
+            } else {
                 self.consume_statement_separator()?;
+                self.skip_separators();
             }
         }
 
@@ -53,7 +66,7 @@ impl<'a> Parser<'a> {
 
         Ok(Statement::EnumDeclaration(EnumDeclaration {
             name,
-            type_parameters: Vec::new(),
+            type_parameters,
             variants,
             visibility: Visibility::Private,
         }))

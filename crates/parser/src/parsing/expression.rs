@@ -176,21 +176,28 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_unary(&mut self) -> Result<Expression, ParserError> {
-        let operator = if self.match_token(&TokenKind::Minus) {
-            Some(UnaryOperator::Negate)
-        } else if self.match_token(&TokenKind::Not) {
-            Some(UnaryOperator::Not)
-        } else {
-            None
-        };
-
-        if let Some(operator) = operator {
+        if self.match_token(&TokenKind::Minus) {
             let operand = self.parse_unary()?;
 
             return Ok(Expression::Unary(UnaryExpression {
-                operator,
+                operator: UnaryOperator::Negate,
                 operand: Box::new(operand),
             }));
+        }
+
+        if self.match_token(&TokenKind::Not) {
+            let operand = self.parse_unary()?;
+
+            return Ok(Expression::Unary(UnaryExpression {
+                operator: UnaryOperator::Not,
+                operand: Box::new(operand),
+            }));
+        }
+
+        if self.match_token(&TokenKind::Await) {
+            let expression = self.parse_unary()?;
+
+            return Ok(Expression::Await(Box::new(expression)));
         }
 
         self.parse_postfix()

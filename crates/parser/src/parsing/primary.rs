@@ -8,7 +8,7 @@ use sena_lexer::TokenKind;
 use crate::{Parser, error::ParserError};
 
 impl<'a> Parser<'a> {
-    pub(super) fn parse_postfix(&mut self) -> Result<Expression, ParserError> {
+    pub fn parse_postfix(&mut self) -> Result<Expression, ParserError> {
         let mut expression = self.parse_primary()?;
 
         loop {
@@ -63,7 +63,7 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    pub(super) fn parse_primary(&mut self) -> Result<Expression, ParserError> {
+    fn parse_primary(&mut self) -> Result<Expression, ParserError> {
         if self.match_token(&TokenKind::True) {
             return Ok(Expression::Literal(Literal::Boolean(true)));
         }
@@ -140,10 +140,6 @@ impl<'a> Parser<'a> {
             return self.parse_identifier_expression();
         }
 
-        if self.check(&TokenKind::Identifier) {
-            return self.parse_identifier_expression();
-        }
-
         match self.peek() {
             Some(token) if token.kind == TokenKind::Eof => {
                 Err(ParserError::unexpected_end_of_file(token.span))
@@ -183,7 +179,7 @@ impl<'a> Parser<'a> {
         Ok(Expression::Array(ArrayExpression { elements }))
     }
 
-    pub(super) fn parse_if_expression(&mut self) -> Result<Expression, ParserError> {
+    fn parse_if_expression(&mut self) -> Result<Expression, ParserError> {
         self.consume(&TokenKind::If)?;
 
         let condition = Box::new(self.parse_expression()?);
@@ -209,7 +205,7 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    pub(super) fn parse_loop_expression(&mut self) -> Result<Expression, ParserError> {
+    fn parse_loop_expression(&mut self) -> Result<Expression, ParserError> {
         self.consume(&TokenKind::Loop)?;
 
         let body = self.parse_block_expression()?;

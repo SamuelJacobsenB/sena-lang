@@ -9,10 +9,12 @@ use sena_lexer::TokenKind;
 use crate::{Parser, error::ParserError};
 
 impl<'a> Parser<'a> {
-    pub(super) fn parse_struct_declaration(&mut self) -> Result<Statement, ParserError> {
+    pub fn parse_struct_declaration(&mut self) -> Result<Statement, ParserError> {
         self.consume(&TokenKind::Struct)?;
 
         let name = self.consume(&TokenKind::Identifier)?.lexeme.to_string();
+
+        let type_parameters = self.parse_type_parameters()?;
 
         self.consume(&TokenKind::LeftBrace)?;
 
@@ -21,6 +23,10 @@ impl<'a> Parser<'a> {
         self.skip_separators();
 
         while !self.check(&TokenKind::RightBrace) {
+            if self.is_at_end() {
+                return Err(ParserError::unexpected_end_of_file(self.peek_span()));
+            }
+
             let field_name = self.consume(&TokenKind::Identifier)?.lexeme.to_string();
 
             self.consume(&TokenKind::Colon)?;
@@ -47,7 +53,7 @@ impl<'a> Parser<'a> {
 
         Ok(Statement::StructDeclaration(StructDeclaration {
             name,
-            type_parameters: Vec::new(),
+            type_parameters,
             fields,
             visibility: Visibility::Private,
         }))
